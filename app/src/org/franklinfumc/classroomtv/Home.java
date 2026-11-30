@@ -582,10 +582,13 @@ public final class Home extends Activity {
         }
     }
 
-    /** Autumn Sep-Nov, winter Dec-Feb, spring Mar-May, summer Jun-Aug. */
+    /**
+     * Autumn Sep until Advent, winter from the first Sunday of Advent through Feb (Advent blue),
+     * spring Mar-May, summer Jun-Aug.
+     */
     private void showSeason(Calendar now) {
         int m = now.get(Calendar.MONTH);
-        int s = m >= Calendar.SEPTEMBER && m <= Calendar.NOVEMBER ? 0
+        int s = m >= Calendar.SEPTEMBER && m <= Calendar.NOVEMBER ? (afterAdventBegins(now) ? 1 : 0)
                 : (m == Calendar.DECEMBER || m <= Calendar.FEBRUARY) ? 1
                 : m <= Calendar.MAY ? 2 : 3;
         if (s == season) return;
@@ -607,6 +610,16 @@ public final class Home extends Activity {
         }
         if (bmp != null) background.setImageBitmap(bmp);
         else background.setImageResource(art[s]);
+    }
+
+    /** True on or after the first Sunday of Advent this year (the fourth Sunday before Christmas). */
+    private static boolean afterAdventBegins(Calendar now) {
+        Calendar a = Calendar.getInstance();
+        a.clear();
+        a.set(now.get(Calendar.YEAR), Calendar.DECEMBER, 24);
+        while (a.get(Calendar.DAY_OF_WEEK) != Calendar.SUNDAY) a.add(Calendar.DATE, -1);
+        a.add(Calendar.DATE, -21);
+        return !now.before(a);
     }
 
     /** Fills the guest Wi-Fi card from the settings, or hides it when none is set. */
