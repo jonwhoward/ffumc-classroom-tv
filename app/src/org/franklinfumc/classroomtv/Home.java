@@ -66,6 +66,7 @@ public final class Home extends Activity {
     private final Handler ui = new Handler(Looper.getMainLooper());
     private float u; // 1% of the screen width
     private ImageView background, qr;
+    private Snow snow;
     private TextView time, date, room, greet, help, wifiName, wifiPass;
     private TextView temp, cond, hilo, place;
     private Weather.Icon icon;
@@ -271,6 +272,9 @@ public final class Home extends Activity {
         background = new ImageView(this);
         background.setScaleType(ImageView.ScaleType.CENTER_CROP);
         root.addView(background, new FrameLayout.LayoutParams(MATCH, MATCH));
+        snow = new Snow(this);
+        snow.setVisibility(View.GONE);
+        root.addView(snow, new FrameLayout.LayoutParams(MATCH, MATCH));
 
         LinearLayout screen = column();
         screen.setClipChildren(false);
@@ -586,6 +590,7 @@ public final class Home extends Activity {
                 : m <= Calendar.MAY ? 2 : 3;
         if (s == season) return;
         season = s;
+        snow.setFalling(s == 1); // winter
         int[] art = {R.drawable.bg_autumn, R.drawable.bg_winter, R.drawable.bg_spring, R.drawable.bg_summer};
         java.io.File got = Remote.background(this, s);
         android.graphics.Bitmap bmp = null;
