@@ -81,6 +81,33 @@ public final class Home extends Activity {
         }
     };
 
+    /** How often the TV checks the update address for new backgrounds and settings. */
+    private static final long UPDATE_MS = 3 * 60 * 60 * 1000L;
+    private long updateAt;
+
+    private final Runnable updateLoop = new Runnable() {
+        @Override
+        public void run() {
+            checkUpdates();
+            ui.postDelayed(this, UPDATE_MS);
+        }
+    };
+
+    private void checkUpdates() {
+        updateAt = SystemClock.elapsedRealtime();
+        final String base = setup.updates, room = setup.room;
+        final Context app = getApplicationContext();
+        new Thread(() -> {
+            if (!Remote.sync(app, base, room)) return;
+            runOnUiThread(() -> {
+                if (isFinishing()) return;
+                season = -1;
+                if (setup.refresh(this)) buildTiles();
+                tick();
+            });
+        }, "updates").start();
+    }
+
     private final Runnable weatherLoop = new Runnable() {
         @Override
         public void run() {
@@ -117,6 +144,8 @@ public final class Home extends Activity {
         long wait = Math.max(0, WEATHER_MS - (SystemClock.elapsedRealtime() - weatherAt));
         if (weatherAt == 0) wait = 0;
         ui.postDelayed(weatherLoop, wait);
+        long next = updateAt == 0 ? 20000 : Math.max(0, UPDATE_MS - (SystemClock.elapsedRealtime() - updateAt));
+        ui.postDelayed(updateLoop, next);
         focusFirst();
     }
 
@@ -125,6 +154,7 @@ public final class Home extends Activity {
         super.onPause();
         resumed = false;
         ui.removeCallbacks(weatherLoop);
+        ui.removeCallbacks(updateLoop);
         unregisterReceiver(clock);
     }
 
@@ -557,7 +587,21 @@ public final class Home extends Activity {
         if (s == season) return;
         season = s;
         int[] art = {R.drawable.bg_autumn, R.drawable.bg_winter, R.drawable.bg_spring, R.drawable.bg_summer};
-        background.setImageResource(art[s]);
+        java.io.File got = Remote.background(this, s);
+        android.graphics.Bitmap bmp = null;
+        if (got != null) {
+            // Downloaded photos can be large; read them at about screen size.
+            android.graphics.BitmapFactory.Options o = new android.graphics.BitmapFactory.Options();
+            o.inJustDecodeBounds = true;
+            android.graphics.BitmapFactory.decodeFile(got.getPath(), o);
+            int want = Math.max(1, getResources().getDisplayMetrics().widthPixels);
+            o.inSampleSize = 1;
+            while (o.outWidth / (o.inSampleSize * 2) >= want) o.inSampleSize *= 2;
+            o.inJustDecodeBounds = false;
+            bmp = android.graphics.BitmapFactory.decodeFile(got.getPath(), o);
+        }
+        if (bmp != null) background.setImageBitmap(bmp);
+        else background.setImageResource(art[s]);
     }
 
     /** Fills the guest Wi-Fi card from the settings, or hides it when none is set. */

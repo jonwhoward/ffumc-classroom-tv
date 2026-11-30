@@ -27,6 +27,9 @@ import java.util.List;
  *   button=1|iPad or Laptop|Lessons, videos, slides and Zoom|#7A2426
  *   button=2|DVD Player|Plays DVDs and Blu-ray discs|#1F4A7C
  *   class=B144|Sun|08:30|Voyagers
+ *   updates=https://raw.githubusercontent.com/jonwhoward/ffumc-classroom-tv-content/main/
+ *        (where the TV checks every few hours for new backgrounds and a new copy of this file;
+ *         "updates=off" stops it)
  *
  * A button's first field is its HDMI port number. When the file is missing, the defaults below apply.
  * A room can list its own buttons with "button@ROOM="; they replace the default buttons there.
@@ -70,6 +73,8 @@ final class Setup {
     String wifiName = "", wifiPass = "";
     double lat = 35.9251, lon = -86.8689; // Franklin, TN
     String place = "Franklin, TN";
+    static final String UPDATES = "https://raw.githubusercontent.com/jonwhoward/ffumc-classroom-tv-content/main/";
+    String updates = UPDATES;
     final List<Button> buttons = new ArrayList<>();
     final List<Meeting> classes = new ArrayList<>();
     private long stamp = -1;
@@ -110,6 +115,7 @@ final class Setup {
         lat = 35.9251;
         lon = -86.8689;
         place = "Franklin, TN";
+        updates = UPDATES;
         buttons.clear();
         roomButtons.clear();
         classes.clear();
@@ -173,6 +179,10 @@ final class Setup {
                     break;
                 case "desk":
                     desk = value;
+                    break;
+                case "updates":
+                    updates = value.equalsIgnoreCase("off") ? ""
+                            : value.endsWith("/") ? value : value + "/";
                     break;
                 case "weather": {
                     String[] ll = f[0].split(",");
@@ -296,6 +306,33 @@ final class Setup {
             return tmp.renameTo(new File(c.getFilesDir(), FILE));
         } catch (IOException | IllegalArgumentException e) {
             Log.w("ffumc", "could not store settings", e);
+            return false;
+        }
+    }
+
+    /**
+     * Saves a settings file fetched from the update address, keeping this TV's own room line (the
+     * shared file can't know which room it is in). Returns true when the stored file changed.
+     */
+    static boolean storeShared(Context c, String shared, String room) {
+        if (!shared.contains("class=") || !shared.contains("button")) return false; // not a settings file
+        StringBuilder out = new StringBuilder("room=").append(room).append('\n');
+        for (String line : shared.split("\r?\n")) {
+            if (!line.trim().startsWith("room=")) out.append(line).append('\n');
+        }
+        String next = out.toString();
+        File f = new File(c.getFilesDir(), FILE);
+        try {
+            if (f.isFile() && new String(java.nio.file.Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8).equals(next)) {
+                return false;
+            }
+            File tmp = new File(c.getFilesDir(), FILE + ".new");
+            try (java.io.FileOutputStream o = new java.io.FileOutputStream(tmp)) {
+                o.write(next.getBytes(StandardCharsets.UTF_8));
+            }
+            return tmp.renameTo(f);
+        } catch (IOException e) {
+            Log.w("ffumc", "could not store shared settings", e);
             return false;
         }
     }
